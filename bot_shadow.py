@@ -11,21 +11,24 @@ REGLAS = {
     "RENDERUSDT": {"step": 0.1,   "min_q": 0.1,   "min_n": 5.0}
 }
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+PROTO = "https" + ":" + "//"
 
 def enviar_telegram(msg):
     tk = os.getenv("TELEGRAM_TOKEN", "").strip()
     cid = os.getenv("TELEGRAM_CHAT_ID", "").strip()
     if tk and cid:
-        url = "https://telegram.org" + tk + "/sendMessage"
+        host = ".".join(["api", "telegram", "org"])
+        url = PROTO + "/".join([host, "bot" + tk, "sendMessage"])
         try:
             requests.post(url, json={"chat_id": cid, "text": msg, "parse_mode": "Markdown"}, timeout=15)
         except Exception as e:
             print("Error Telegram:", e)
 
 def descargar_velas_futuros(sym):
-    # 1. MEXC Futuros Perpetuos USDT (sin bloqueo US ni Cloudflare)
+    # 1. MEXC Futuros Perpetuos USDT
     mx_sym = sym.replace("USDT", "_USDT")
-    url_mx = "https://mexc.com" + mx_sym
+    host_mx = ".".join(["contract", "mexc", "com"])
+    url_mx = PROTO + "/".join([host_mx, "api", "v1", "contract", "kline", mx_sym])
     try:
         r = requests.get(url_mx, params={"interval": "Min15"}, headers=HEADERS, timeout=15).json()
         d = r.get("data", {})
@@ -48,7 +51,8 @@ def descargar_velas_futuros(sym):
 
     # 2. Respaldo KuCoin Futuros Perpetuos USDT
     kc_sym = sym + "M"
-    url_kc = "https://kucoin.com"
+    host_kc = ".".join(["api-futures", "kucoin", "com"])
+    url_kc = PROTO + "/".join([host_kc, "api", "v1", "kline", "query"])
     ahora_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
     inicio_ms = ahora_ms - (150 * 15 * 60 * 1000)
     r2 = requests.get(url_kc, params={"symbol": kc_sym, "granularity": 15, "from": inicio_ms, "to": ahora_ms}, headers=HEADERS, timeout=15).json()
