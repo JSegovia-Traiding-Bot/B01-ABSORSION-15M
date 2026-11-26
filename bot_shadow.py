@@ -15,7 +15,7 @@ def enviar_telegram(msg):
     tk = os.getenv("TELEGRAM_TOKEN", "").strip()
     cid = os.getenv("TELEGRAM_CHAT_ID", "").strip()
     if tk and cid:
-        url = "https" + "://api.telegram.org" + "/bot" + tk + "/sendMessage"
+        url = f"https://telegram.org{tk}/sendMessage"
         try:
             requests.post(url, json={"chat_id": cid, "text": msg, "parse_mode": "Markdown"}, timeout=15)
         except Exception as e:
@@ -23,15 +23,15 @@ def enviar_telegram(msg):
 
 def descargar_velas_futuros(sym):
     inst_id = sym.replace("USDT", "-USDT-SWAP")
-    url = "https" + "://://okx.com" + "/api/v5/market/candles"
+    url = "https://okx.com"
     r1 = requests.get(url, params={"instId": inst_id, "bar": "15m", "limit": "100"}, timeout=15).json()
     filas = r1.get("data", [])
     if not filas:
         raise RuntimeError(f"Sin datos de Futuros Perpetuos para {sym}")
-    ts_viejo = filas[-1]
+    ts_viejo = filas[-1].__getitem__(0)
     r2 = requests.get(url, params={"instId": inst_id, "bar": "15m", "after": ts_viejo, "limit": "40"}, timeout=15).json()
     filas.extend(r2.get("data", []))
-    filas_cerradas = [f for f in filas if f == "1"]
+    filas_cerradas = [f for f in filas if f.__getitem__(8) == "1"]
     filas_cerradas.reverse()
     df = pd.DataFrame(filas_cerradas, columns=[
         "open_time", "open", "high", "low", "close", "volume", "volCcy", "volCcyQuote", "confirm"
@@ -49,6 +49,7 @@ def ajustar_lote(sym, qty_t, precio):
     r = REGLAS[sym]
     qty = round(math.floor(qty_t / r["step"]) * r["step"], 6)
     return qty if (qty >= r["min_q"] and (qty * precio) >= r["min_n"]) else 0.0
+
 def cargar_estado():
     if os.path.exists("estado_bot.json"):
         with open("estado_bot.json", "r") as f:
@@ -97,6 +98,7 @@ def revisar_cierre(st, sym, row):
             f"• PyG Neto: `${pnl_n:+.2f} USDT`\n"
             f"• Balance Actual: `${st['balance']:.2f} USDT`"
         )
+
 def evaluar_entrada(st, sym, df):
     row = df.iloc[-1]
     c, dt_v, dt_n = row["close"], row["dt_vet"], row["dt_ny"]
@@ -112,9 +114,9 @@ def evaluar_entrada(st, sym, df):
     alto_p, bajo_p = df_pm["high"].max(), df_pm["low"].min()
 
     idx_ap = df[df["dt_vet"] == dt_v.replace(hour=8, minute=30, second=0, microsecond=0)].index
-    if len(idx_ap) == 0 or idx_ap < 40:
+    if len(idx_ap) == 0 or int(idx_ap.item(0)) < 40:
         return
-    ia = idx_ap
+    ia = int(idx_ap.item(0))
     rng10 = df["high"].iloc[ia-40:ia+1].max() - df["low"].iloc[ia-40:ia+1].min()
     imp = ((df["close"].iloc[ia] - df["open"].iloc[ia-40]) / rng10) if rng10 > 0 else 0.0
     brujula = "ALCISTA" if imp > 0.30 else ("BAJISTA" if imp < -0.30 else "RANGO")
