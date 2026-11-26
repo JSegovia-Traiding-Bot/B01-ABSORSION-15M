@@ -138,9 +138,9 @@ def evaluar_entrada(st, sym, df):
     alto_p, bajo_p = df_pm["high"].max(), df_pm["low"].min()
 
     idx_ap = df[df["dt_vet"] == dt_v.replace(hour=8, minute=30, second=0, microsecond=0)].index
-    if len(idx_ap) == 0 or int(idx_ap.item(0)) < 40:
+    if len(idx_ap) == 0 or int(idx_ap.item()) < 40:
         return
-    ia = int(idx_ap.item(0))
+    ia = int(idx_ap.item())
     rng10 = df["high"].iloc[ia-40:ia+1].max() - df["low"].iloc[ia-40:ia+1].min()
     imp = ((df["close"].iloc[ia] - df["open"].iloc[ia-40]) / rng10) if rng10 > 0 else 0.0
     brujula = "ALCISTA" if imp > 0.30 else ("BAJISTA" if imp < -0.30 else "RANGO")
