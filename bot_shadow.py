@@ -15,31 +15,50 @@ def enviar_telegram(msg):
     tk = os.getenv("TELEGRAM_TOKEN", "").strip()
     cid = os.getenv("TELEGRAM_CHAT_ID", "").strip()
     if tk and cid:
-        url = f"https://telegram.org{tk}/sendMessage"
+        host = "api.telegram.org"
+        url = "https://" + host + "/bot" + tk + "/sendMessage"
         try:
             requests.post(url, json={"chat_id": cid, "text": msg, "parse_mode": "Markdown"}, timeout=15)
         except Exception as e:
             print("Error Telegram:", e)
 
 def descargar_velas_futuros(sym):
-    inst_id = sym.replace("USDT", "-USDT-SWAP")
-    url = "https://okx.com"
-    r1 = requests.get(url, params={"instId": inst_id, "bar": "15m", "limit": "100"}, timeout=15).json()
-    filas = r1.get("data", [])
-    if not filas:
-        raise RuntimeError(f"Sin datos de Futuros Perpetuos para {sym}")
-    ts_viejo = filas[-1].__getitem__(0)
-    r2 = requests.get(url, params={"instId": inst_id, "bar": "15m", "after": ts_viejo, "limit": "40"}, timeout=15).json()
-    filas.extend(r2.get("data", []))
-    filas_cerradas = [f for f in filas if f.__getitem__(8) == "1"]
-    filas_cerradas.reverse()
-    df = pd.DataFrame(filas_cerradas, columns=[
-        "open_time", "open", "high", "low", "close", "volume", "volCcy", "volCcyQuote", "confirm"
-    ])[["open_time", "open", "high", "low", "close", "volume"]].copy()
-    df["open_time"] = df["open_time"].astype(np.int64)
+    # Contratos Futuros Perpetuos USDT (KuCoin Futures -> respaldo Gate.io Futures USDT)
+    kc_sym = sym + "M"
+    url_kc = "https://kucoin.com"
+    ahora_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    inicio_ms = ahora_ms - (150 * 15 * 60 * 1000)
+    try:
+        r = requests.get(url_kc, params={
+            "symbol": kc_sym, "granularity": 15, "from": inicio_ms, "to": ahora_ms
+        }, timeout=15).json()
+        filas = r.get("data", [])
+        if filas and len(filas) >= 60:
+            df = pd.DataFrame(filas, columns=["open_time", "open", "high", "low", "close", "volume"])
+            df["open_time"] = df["open_time"].astype(np.int64)
+            df = df.drop_duplicates("open_time").sort_values("open_time").reset_index(drop=True)
+            for col in ["open", "high", "low", "close", "volume"]:
+                df[col] = df[col].astype(float)
+            # Descartar vela actual en formación (última) para usar solo velas cerradas
+            df = df.iloc[:-1].reset_index(drop=True)
+            df["dt_utc"] = pd.to_datetime(df["open_time"], unit="ms", utc=True)
+            df["dt_vet"] = df["dt_utc"] - timedelta(hours=4)
+            df["dt_ny"]  = df["dt_utc"].dt.tz_convert("America/New_York")
+            return df
+    except Exception as e:
+        print("Aviso KuCoin Futures:", sym, e)
+
+    # Respaldo: Gate.io Futuros Perpetuos USDT
+    gt_sym = sym.replace("USDT", "_USDT")
+    url_gt = "https://gateio.ws"
+    r2 = requests.get(url_gt, params={"contract": gt_sym, "interval": "15m", "limit": 140}, timeout=15).json()
+    if not r2 or not isinstance(r2, list):
+        raise RuntimeError(f"Sin datos de Futuros Perpetuos USDT para {sym}")
+    regs = []
+    for x in r2[:-1]:
+        regs.append([int(x["t"]) * 1000, float(x["o"]), float(x["h"]), float(x["l"]), float(x["c"]), float(x.get("v", 0))])
+    df = pd.DataFrame(regs, columns=["open_time", "open", "high", "low", "close", "volume"])
     df = df.drop_duplicates("open_time").sort_values("open_time").reset_index(drop=True)
-    for col in ["open", "high", "low", "close", "volume"]:
-        df[col] = df[col].astype(float)
     df["dt_utc"] = pd.to_datetime(df["open_time"], unit="ms", utc=True)
     df["dt_vet"] = df["dt_utc"] - timedelta(hours=4)
     df["dt_ny"]  = df["dt_utc"].dt.tz_convert("America/New_York")
@@ -185,7 +204,7 @@ def ejecutar_ciclo():
     st = cargar_estado()
     if not st["iniciado"]:
         st["iniciado"] = True
-        enviar_telegram("🚀 *BOT SMC ABSORCIÓN V1.0 INICIADO*\n• Modo: *Shadow ($100.00 USDT)*\n• Activos: `ETH, XRP, LINK, RENDER` (15m)")
+        enviar_telegram("🚀 *BOT SMC ABSORCIÓN V1.0 INICIADO*\n• Modo: *Shadow ($100.00 USDT)*\n• Activos: `ETH, XRP, LINK, RENDER` (15m Futuros USDT)")
     dfs = {sym: descargar_velas_futuros(sym) for sym in ACTIVOS}
     ts_actual = int(dfs["ETHUSDT"]["open_time"].iloc[-1])
     if ts_actual <= st["ultima_vela_ms"]:
