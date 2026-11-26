@@ -10,55 +10,57 @@ REGLAS = {
     "LINKUSDT":   {"step": 0.01,  "min_q": 0.01,  "min_n": 20.0},
     "RENDERUSDT": {"step": 0.1,   "min_q": 0.1,   "min_n": 5.0}
 }
+HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
 
 def enviar_telegram(msg):
     tk = os.getenv("TELEGRAM_TOKEN", "").strip()
     cid = os.getenv("TELEGRAM_CHAT_ID", "").strip()
     if tk and cid:
-        host = "api.telegram.org"
-        url = "https://" + host + "/bot" + tk + "/sendMessage"
+        url = "https://telegram.org" + tk + "/sendMessage"
         try:
             requests.post(url, json={"chat_id": cid, "text": msg, "parse_mode": "Markdown"}, timeout=15)
         except Exception as e:
             print("Error Telegram:", e)
 
 def descargar_velas_futuros(sym):
-    # Contratos Futuros Perpetuos USDT (KuCoin Futures -> respaldo Gate.io Futures USDT)
-    kc_sym = sym + "M"
-    url_kc = "https://kucoin.com"
-    ahora_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
-    inicio_ms = ahora_ms - (150 * 15 * 60 * 1000)
+    # 1. MEXC Futuros Perpetuos USDT (sin bloqueo US ni Cloudflare)
+    mx_sym = sym.replace("USDT", "_USDT")
+    url_mx = "https://mexc.com" + mx_sym
     try:
-        r = requests.get(url_kc, params={
-            "symbol": kc_sym, "granularity": 15, "from": inicio_ms, "to": ahora_ms
-        }, timeout=15).json()
-        filas = r.get("data", [])
-        if filas and len(filas) >= 60:
-            df = pd.DataFrame(filas, columns=["open_time", "open", "high", "low", "close", "volume"])
-            df["open_time"] = df["open_time"].astype(np.int64)
+        r = requests.get(url_mx, params={"interval": "Min15"}, headers=HEADERS, timeout=15).json()
+        d = r.get("data", {})
+        if d and "time" in d and len(d["time"]) >= 60:
+            df = pd.DataFrame({
+                "open_time": [int(t) * 1000 for t in d["time"]],
+                "open": d["open"], "high": d["high"], "low": d["low"],
+                "close": d["close"], "volume": d["vol"]
+            })
             df = df.drop_duplicates("open_time").sort_values("open_time").reset_index(drop=True)
             for col in ["open", "high", "low", "close", "volume"]:
                 df[col] = df[col].astype(float)
-            # Descartar vela actual en formación (última) para usar solo velas cerradas
             df = df.iloc[:-1].reset_index(drop=True)
             df["dt_utc"] = pd.to_datetime(df["open_time"], unit="ms", utc=True)
             df["dt_vet"] = df["dt_utc"] - timedelta(hours=4)
             df["dt_ny"]  = df["dt_utc"].dt.tz_convert("America/New_York")
             return df
     except Exception as e:
-        print("Aviso KuCoin Futures:", sym, e)
+        print("Aviso MEXC Futures:", sym, e)
 
-    # Respaldo: Gate.io Futuros Perpetuos USDT
-    gt_sym = sym.replace("USDT", "_USDT")
-    url_gt = "https://gateio.ws"
-    r2 = requests.get(url_gt, params={"contract": gt_sym, "interval": "15m", "limit": 140}, timeout=15).json()
-    if not r2 or not isinstance(r2, list):
+    # 2. Respaldo KuCoin Futuros Perpetuos USDT
+    kc_sym = sym + "M"
+    url_kc = "https://kucoin.com"
+    ahora_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    inicio_ms = ahora_ms - (150 * 15 * 60 * 1000)
+    r2 = requests.get(url_kc, params={"symbol": kc_sym, "granularity": 15, "from": inicio_ms, "to": ahora_ms}, headers=HEADERS, timeout=15).json()
+    filas = r2.get("data", [])
+    if not filas:
         raise RuntimeError(f"Sin datos de Futuros Perpetuos USDT para {sym}")
-    regs = []
-    for x in r2[:-1]:
-        regs.append([int(x["t"]) * 1000, float(x["o"]), float(x["h"]), float(x["l"]), float(x["c"]), float(x.get("v", 0))])
-    df = pd.DataFrame(regs, columns=["open_time", "open", "high", "low", "close", "volume"])
+    df = pd.DataFrame(filas, columns=["open_time", "open", "high", "low", "close", "volume"])
+    df["open_time"] = df["open_time"].astype(np.int64)
     df = df.drop_duplicates("open_time").sort_values("open_time").reset_index(drop=True)
+    for col in ["open", "high", "low", "close", "volume"]:
+        df[col] = df[col].astype(float)
+    df = df.iloc[:-1].reset_index(drop=True)
     df["dt_utc"] = pd.to_datetime(df["open_time"], unit="ms", utc=True)
     df["dt_vet"] = df["dt_utc"] - timedelta(hours=4)
     df["dt_ny"]  = df["dt_utc"].dt.tz_convert("America/New_York")
@@ -80,7 +82,6 @@ def guardar_estado(st):
         json.dump(st, f, indent=2)
     if st["historial"]:
         pd.DataFrame(st["historial"]).to_csv("historial_trades.csv", index=False)
-
 def revisar_cierre(st, sym, row):
     pos = st["posiciones"][sym]
     pos["barras"] += 1
