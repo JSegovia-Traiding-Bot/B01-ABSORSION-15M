@@ -1,7 +1,18 @@
 {
   "balance": 100.0,
-  "ultima_vela_ms": 1796045400000,
-  "posiciones": {},
+  "ultima_vela_ms": 1796049000000,
+  "posiciones": {
+    "LINKUSDT": {
+      "dir": "LONG",
+      "esc": "A_Sweep_Abs",
+      "entry": 9.094,
+      "sl": 8.97452,
+      "tp": 9.42855,
+      "qty": 6.27,
+      "t_in": "2026-11-30 10:30",
+      "barras": 0
+    }
+  },
   "historial": [],
   "iniciado": true
 }
