@@ -1,18 +1,20 @@
 {
-  "balance": 100.0,
-  "ultima_vela_ms": 1796049000000,
-  "posiciones": {
-    "LINKUSDT": {
-      "dir": "LONG",
-      "esc": "A_Sweep_Abs",
-      "entry": 9.094,
-      "sl": 8.97452,
-      "tp": 9.42855,
-      "qty": 6.27,
-      "t_in": "2026-11-30 10:30",
-      "barras": 0
+  "balance": 99.22,
+  "ultima_vela_ms": 1796052600000,
+  "posiciones": {},
+  "historial": [
+    {
+      "Activo": "LINKUSDT",
+      "Escenario": "A_Sweep_Abs",
+      "Dir": "LONG",
+      "Entrada_VET": "2026-11-30 10:30",
+      "Salida_VET": "2026-11-30 11:30",
+      "P_In": 9.094,
+      "P_Out": 8.97452,
+      "Motivo": "SL_Estructural",
+      "PyG_USDT": -0.78,
+      "Balance_USDT": 99.22
     }
-  },
-  "historial": [],
+  ],
   "iniciado": true
 }
