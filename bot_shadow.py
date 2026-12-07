@@ -15,11 +15,13 @@ def enviar_telegram(msg):
             requests.post(url, json={"chat_id": cid, "text": msg, "parse_mode": "Markdown"}, timeout=15)
         except Exception as e:
             print("Error Telegram:", e)
+    else:
+        print("Alerta: Secretos TELEGRAM_TOKEN o TELEGRAM_CHAT_ID vacios.")
 
 def descargar_binance_15m(sym, limite=200):
     endpoints = [
-        PROTO + "/".join(["data-api.binance.vision", "api", "v3", "klines"]),
-        PROTO + "/".join(["https://binance.com", "api", "v3", "klines"])
+        PROTO + "/".join(["https://binance.com", "fapi", "v1", "klines"]),
+        PROTO + "/".join(["data-api.binance.vision", "api", "v3", "klines"])
     ]
     raw = None
     for url in endpoints:
@@ -121,7 +123,7 @@ def ejecutar_ciclo():
     st = cargar_estado()
     df = descargar_binance_15m("RENDERUSDT", 200)
     if df.empty or len(df) < 50:
-        print("Sin datos de Binance Vision.")
+        print("Sin datos de Binance Futuros UM.")
         return
 
     ult_ms = int(df["open_time"].iloc[-1])
@@ -133,7 +135,7 @@ def ejecutar_ciclo():
     h_vet = vela["dt_vet"].strftime("%Y-%m-%d %H:%M")
     h_tv  = (vela["dt_vet"] + pd.Timedelta(minutes=15)).strftime("%Y-%m-%d %H:%M")
 
-    # 1. Gestión de posición abierta
+    # 1. Gestion de posicion abierta
     if "RENDERUSDT" in st["posiciones"]:
         p = st["posiciones"]["RENDERUSDT"]
         p["barras"] += 1
@@ -153,12 +155,12 @@ def ejecutar_ciclo():
             st["historial"].append({"Activo": "RENDERUSDT", "Dir": p["dir"], "Entrada": p["tin"],
                                     "Salida": h_vet, "Motivo": mot, "PyG": round(neto, 2), "Balance": st["balance"]})
             del st["posiciones"]["RENDERUSDT"]
-            enviar_telegram(f"🏁 *CIERRE BOT 01 (RENDERUSDT)*\nMotivo: `{mot}` | PyG: `${neto:+.2f}`\nBalance Shadow: `${st['balance']:.2f}`\nVela VET: `{h_vet}` (TV: `{h_tv}`)")
+            enviar_telegram(f"[CIERRE] *BOT 01 (RENDERUSDT)*\nMotivo: `{mot}` | PyG: `${neto:+.2f}`\nBalance Shadow: `${st['balance']:.2f}`\nVela VET: `{h_vet}` (TV: `{h_tv}`)")
 
-    # 2. Evaluación de Radar Diario y Nueva Entrada
+    # 2. Evaluacion de Radar Diario y Nueva Entrada
     sen, (alto_p, bajo_p, brujula, ini_caza) = evaluar_vela_bot01(df)
     if ini_caza and not np.isnan(alto_p):
-        enviar_telegram(f"📡 *RADAR DIARIO BOT 01 — RENDERUSDT*\nBrújula 10H: `{brujula}`\nAlto Pre-NY: `{alto_p:.4f}` | Bajo Pre-NY: `{bajo_p:.4f}`\nHora VET: `{h_tv}`")
+        enviar_telegram(f"[RADAR] *DIARIO BOT 01 - RENDERUSDT*\nBrujula 10H: `{brujula}`\nAlto Pre-NY: `{alto_p:.4f}` | Bajo Pre-NY: `{bajo_p:.4f}`\nHora VET: `{h_tv}`")
 
     if sen is not None and "RENDERUSDT" not in st["posiciones"] and st["balance"] > 15.0:
         ds, sle, esc = sen
@@ -169,7 +171,7 @@ def ejecutar_ciclo():
             qty = ajustar_lote("RENDERUSDT", min((st["balance"] * 0.0075) / abs(c - slc), (st["balance"] * 10.0) / c), c)
             if qty > 0:
                 st["posiciones"]["RENDERUSDT"] = {"dir": ds, "ep": c, "sl": round(slc, 4), "tp": round(tp, 4), "qty": qty, "tin": h_vet, "barras": 0}
-                enviar_telegram(f"🚀 *ENTRADA BOT 01 — RENDERUSDT*\nLado: *{ds}* (`{esc}`)\nPrecio: `{c:.4f}` | SL: `{slc:.4f}` | TP: `{tp:.4f}`\nVela Gatillo VET: `{h_vet}` | *Hora TV: `{h_tv}`*")
+                enviar_telegram(f"[ENTRADA] *BOT 01 - RENDERUSDT*\nLado: *{ds}* (`{esc}`)\nPrecio: `{c:.4f}` | SL: `{slc:.4f}` | TP: `{tp:.4f}`\nVela Gatillo VET: `{h_vet}` | *Hora TV: `{h_tv}`*")
 
     st["ultima_vela_ms"] = ult_ms
     guardar_estado(st)
