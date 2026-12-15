@@ -46,7 +46,7 @@ def ajustar_lote(sym, qty_t, precio):
 
 def descargar_futuros_15m(sym, limite=220):
     try:
-        url_b = PROTO + "/".join(["https://bybit.com", "v5", "market", "kline"])
+        url_b = PROTO + "/".join(["bybit.com", "v5", "market", "kline"])
         r = requests.get(url_b, params={"category": "linear", "symbol": sym, "interval": "15", "limit": min(limite, 1000)}, timeout=15)
         if r.status_code == 200:
             lista = r.json().get("result", {}).get("list", [])
@@ -58,7 +58,7 @@ def descargar_futuros_15m(sym, limite=220):
     except Exception:
         pass
     try:
-        url_o = PROTO + "/".join(["https://okx.com", "api", "v5", "market", "candles"])
+        url_o = PROTO + "/".join(["okx.com", "api", "v5", "market", "candles"])
         r = requests.get(url_o, params={"instId": sym.replace("USDT", "-USDT-SWAP"), "bar": "15m", "limit": 220}, timeout=15)
         if r.status_code == 200:
             lista = r.json().get("data", [])
