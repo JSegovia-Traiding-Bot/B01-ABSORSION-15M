@@ -70,7 +70,7 @@ def preparar_datos(df):
     df["dt_ny"]  = df["dt_utc"].dt.tz_convert("America/New_York")
     return df
 
-def evaluar_b01_short(df):
+def evaluar_b01_short_hasta(df, idx_fin):
     opens, highs, lows = df["open"].values, df["high"].values, df["low"].values
     closes, vols = df["close"].values, df["volume"].values
     dts_v, dts_n = df["dt_vet"].tolist(), df["dt_ny"].tolist()
@@ -80,7 +80,7 @@ def evaluar_b01_short(df):
     brujula, est_A, est_B, ra = "RANGO", None, None, 0
     sen_final = None
 
-    for i in range(40, len(df)):
+    for i in range(40, idx_fin + 1):
         dv, dn, o, h, l, c, v = dts_v[i], dts_n[i], opens[i], highs[i], lows[i], closes[i], vols[i]
         rv, cv = h - l, abs(c - o)
         en_acum = (dn.weekday() < 5) and (300 <= (dn.hour * 60 + dn.minute) < 480)
@@ -113,7 +113,7 @@ def evaluar_b01_short(df):
             elif h >= r_v and c < o: sen, est_B = ("SHORT", sb, "B_BOS"), None
             else: est_B = ("SHORT", sb, r_v, vb + 1)
 
-        if i == len(df) - 1:
+        if i == idx_fin:
             sen_final = sen
             break
         v_ok = (not np.isnan(sma20[i])) and (v >= 1.20 * sma20[i])
@@ -129,37 +129,44 @@ def ejecutar_ciclo():
     for sym in ACTIVOS:
         df = descargar_futuros_15m(sym, 220)
         if df.empty or len(df) < 50: continue
-        ult_ms = int(df["open_time"].iloc[-1])
-        if ult_ms <= st.get("ultimas_velas", {}).get(sym, 0): continue
-        vela = df.iloc[-1]
-        h_vet = vela["dt_vet"].strftime("%Y-%m-%d %H:%M")
-        h_tv = (vela["dt_vet"] + pd.Timedelta(minutes=15)).strftime("%Y-%m-%d %H:%M")
-        if sym in st["posiciones"]:
-            p = st["posiciones"][sym]
-            p["barras"] = p.get("barras", 0) + 1
-            cerrar, xp, mot = False, float(vela["close"]), ""
-            if vela["high"] >= p["sl"]: cerrar, xp, mot = True, p["sl"], "SL"
-            elif vela["low"] <= p["tp"]: cerrar, xp, mot = True, p["tp"], "TP"
-            elif p["barras"] >= 192: cerrar, xp, mot = True, float(vela["close"]), "48h"
-            if cerrar:
-                neto = ((p["ep"] - xp) * p["qty"]) - ((p["qty"] * p["ep"] + p["qty"] * xp) * 0.0005)
-                st["balance"] = round(st["balance"] + neto, 2)
-                st["historial"].append({"Activo": sym, "Dir": "SHORT", "Entrada": p["tin"], "Salida": h_vet, "Motivo": mot, "PyG": round(neto, 2), "Balance": st["balance"]})
-                del st["posiciones"][sym]
-                enviar_telegram(f"[CIERRE] *BOT 01 ({sym})*\nMotivo: `{mot}` | PyG: `${neto:+.2f}`\nBalance: `${st['balance']:.2f}` | VET: `{h_vet}`")
-        sen = evaluar_b01_short(df)
-        if sen is not None and sym not in st["posiciones"] and st["balance"] > 10.0:
-            ds, sle, esc = sen
-            c = float(vela["close"])
-            slc = sle * 1.0015
-            dist = abs(c - slc)
-            if 0.0040 <= (dist / c) <= 0.0250:
-                tp = c - (dist * 2.8)
-                qty = ajustar_lote(sym, min((st["balance"] * 0.0040) / dist, (st["balance"] * 10.0) / c), c)
-                if qty > 0:
-                    st["posiciones"][sym] = {"dir": "SHORT", "ep": c, "sl": round(slc, 4), "tp": round(tp, 4), "qty": qty, "tin": h_vet, "barras": 0}
-                    enviar_telegram(f"[ENTRADA] *BOT 01 - {sym}*\nLado: *SHORT* (`{esc}`)\nPrecio: `{c:.4f}` | SL: `{slc:.4f}` | TP: `{tp:.4f}`\nVET: `{h_vet}` | *TV: `{h_tv}`*")
-        st.setdefault("ultimas_velas", {})[sym] = ult_ms
+        ult_registrada = st.get("ultimas_velas", {}).get(sym, 0)
+        if ult_registrada == 0:
+            indices_nuevos = [len(df) - 1]
+        else:
+            indices_nuevos = [idx for idx in range(40, len(df)) if int(df["open_time"].iloc[idx]) > ult_registrada]
+        if not indices_nuevos: continue
+
+        for idx in indices_nuevos:
+            vela = df.iloc[idx]
+            ult_ms = int(vela["open_time"])
+            h_vet = vela["dt_vet"].strftime("%Y-%m-%d %H:%M")
+            h_tv = (vela["dt_vet"] + pd.Timedelta(minutes=15)).strftime("%Y-%m-%d %H:%M")
+            if sym in st["posiciones"]:
+                p = st["posiciones"][sym]
+                p["barras"] = p.get("barras", 0) + 1
+                cerrar, xp, mot = False, float(vela["close"]), ""
+                if vela["high"] >= p["sl"]: cerrar, xp, mot = True, p["sl"], "SL"
+                elif vela["low"] <= p["tp"]: cerrar, xp, mot = True, p["tp"], "TP"
+                elif p["barras"] >= 192: cerrar, xp, mot = True, float(vela["close"]), "48h"
+                if cerrar:
+                    neto = ((p["ep"] - xp) * p["qty"]) - ((p["qty"] * p["ep"] + p["qty"] * xp) * 0.0005)
+                    st["balance"] = round(st["balance"] + neto, 2)
+                    st["historial"].append({"Activo": sym, "Dir": "SHORT", "Entrada": p["tin"], "Salida": h_vet, "Motivo": mot, "PyG": round(neto, 2), "Balance": st["balance"]})
+                    del st["posiciones"][sym]
+                    enviar_telegram(f"[CIERRE] *BOT 01 ({sym})*\nMotivo: `{mot}` | PyG: `${neto:+.2f}`\nBalance: `${st['balance']:.2f}` | VET: `{h_vet}`")
+            sen = evaluar_b01_short_hasta(df, idx)
+            if sen is not None and sym not in st["posiciones"] and st["balance"] > 10.0:
+                ds, sle, esc = sen
+                c = float(vela["close"])
+                slc = sle * 1.0015
+                dist = abs(c - slc)
+                if 0.0040 <= (dist / c) <= 0.0250:
+                    tp = c - (dist * 2.8)
+                    qty = ajustar_lote(sym, min((st["balance"] * 0.0040) / dist, (st["balance"] * 10.0) / c), c)
+                    if qty > 0:
+                        st["posiciones"][sym] = {"dir": "SHORT", "ep": c, "sl": round(slc, 4), "tp": round(tp, 4), "qty": qty, "tin": h_vet, "barras": 0}
+                        enviar_telegram(f"[ENTRADA] *BOT 01 - {sym}*\nLado: *SHORT* (`{esc}`)\nPrecio: `{c:.4f}` | SL: `{slc:.4f}` | TP: `{tp:.4f}`\nVET: `{h_vet}` | *TV: `{h_tv}`*")
+            st.setdefault("ultimas_velas", {})[sym] = ult_ms
     guardar_estado(st)
     if os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch":
         enviar_telegram(f"[B01-Futuros] Test Shadow OK. Balance: `${st['balance']:.2f}`.")
