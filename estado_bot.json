@@ -1,13 +1,13 @@
 {
   "balance": 59.58,
   "ultimas_velas": {
-    "OPUSDT": 1798570800000,
-    "LINKUSDT": 1798570800000,
-    "ATOMUSDT": 1798570800000,
-    "ZECUSDT": 1798570800000,
-    "NEARUSDT": 1798570800000,
-    "APTUSDT": 1798570800000,
-    "LTCUSDT": 1798570800000
+    "OPUSDT": 1798590600000,
+    "LINKUSDT": 1798590600000,
+    "ATOMUSDT": 1798590600000,
+    "ZECUSDT": 1798590600000,
+    "NEARUSDT": 1798590600000,
+    "APTUSDT": 1798590600000,
+    "LTCUSDT": 1798590600000
   },
   "posiciones": {
     "OPUSDT": {
@@ -17,7 +17,7 @@
       "tp": 0.0587,
       "qty": 227.0,
       "tin": "2026-12-29 11:00",
-      "barras": 16
+      "barras": 38
     },
     "APTUSDT": {
       "dir": "SHORT",
@@ -26,7 +26,7 @@
       "tp": 0.3137,
       "qty": 51.8,
       "tin": "2026-12-29 11:00",
-      "barras": 16
+      "barras": 38
     }
   },
   "historial": [
