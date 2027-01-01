@@ -1,13 +1,13 @@
 {
-  "balance": 59.19,
+  "balance": 58.93,
   "ultimas_velas": {
-    "OPUSDT": 1798803000000,
-    "LINKUSDT": 1798803000000,
-    "ATOMUSDT": 1798803000000,
-    "ZECUSDT": 1798803000000,
-    "NEARUSDT": 1798803000000,
-    "APTUSDT": 1798803000000,
-    "LTCUSDT": 1798803000000
+    "OPUSDT": 1798830900000,
+    "LINKUSDT": 1798830900000,
+    "ATOMUSDT": 1798830900000,
+    "ZECUSDT": 1798830900000,
+    "NEARUSDT": 1798830900000,
+    "APTUSDT": 1798830900000,
+    "LTCUSDT": 1798830900000
   },
   "posiciones": {},
   "historial": [
@@ -100,6 +100,15 @@
       "Motivo": "TP",
       "PyG": 0.63,
       "Balance": 59.19
+    },
+    {
+      "Activo": "NEARUSDT",
+      "Dir": "SHORT",
+      "Entrada": "2027-01-01 09:30",
+      "Salida": "2027-01-01 13:15",
+      "Motivo": "SL",
+      "PyG": -0.26,
+      "Balance": 58.93
     }
   ]
 }
